@@ -1,0 +1,413 @@
+---
+pagetitle: "Online data appendix – Zechlin & Regan (2027)"
+lang: en-GB
+format:
+  html:
+    theme: cosmo
+    embed-resources: true
+    code-fold: true
+    code-summary: "See source code"
+    highlight-style: github
+execute:
+  warning: false
+  message: false
+---
+
+```{=html}
+<style>
+.lead { font-size: 1.4rem; font-weight: 400; line-height: 1.45; margin-top: 1.5rem; }
+.fig-title { font-weight: 700; margin-top: 1.5rem; }
+.source-note { margin-top: 0.75rem; font-size: 0.85rem; color: #6c757d; text-align: right; }
+details.code-fold { margin-top: 0.5rem; margin-bottom: 1.5rem; }
+hr { margin: 2.5rem 0; }
+table { font-variant-numeric: tabular-nums; }
+</style>
+```
+
+::: lead
+Online data appendix for the article *Who Governs the Balance Sheet? Legal-Accounting Power and the Challenge to Democracy* by Zechlin & Regan (2027) in the journal [Accounting, Economics, and Law: A Convivium](https://www.degruyterbrill.com/journal/key/ael/html)
+:::
+
+Source data, as well as a codebook with variable descriptions, can be accessed through the GitHub repository: <https://github.com/linusze/zechlin_regan_2027_appendix/tree/main>
+
+------------------------------------------------------------------------
+
+::: fig-title
+Figure 3: Irish corporation tax receipts, total (current prices) and as a share of total tax receipts, 2014–2026.
+:::
+
+```{r}
+#| label: fig3
+#| echo: false
+library(readr)
+library(plotly)
+
+url <- "https://raw.githubusercontent.com/linusze/zechlin_regan_2027_appendix/main/Data/data_yearly.csv"
+d <- read_csv(url, show_col_types = FALSE)
+d <- d[!is.na(d$ct_eur_m), ]
+
+d$ct <- d$ct_eur_m / 1000
+d$partial <- d$n_months < 12
+d$period <- ifelse(d$partial,
+                   paste0(d$year, " (Jan–", month.abb[d$n_months], ")"),
+                   as.character(d$year))
+d$x_label <- sub(" ", "<br>", d$period)
+
+y_max <- max(d$ct) * 1.08
+scale_k <- 110
+
+plot_ly(d, x = ~year, height = 520) |>
+  add_bars(
+    y = ~ct,
+    name = "Corporation Tax receipts (left axis)",
+    marker = list(color = ifelse(d$partial, "#83C5BE", "#006D77")),
+    text = ~sprintf("%.1f", ct),
+    textposition = "outside",
+    textfont = list(color = "black", size = 11),
+    cliponaxis = FALSE,
+    customdata = ~period,
+    hovertemplate = "%{customdata}<br>Corporation Tax receipts: €%{y:.1f}bn<extra></extra>"
+  ) |>
+  add_trace(
+    y = ~avg_monthly_share,
+    type = "scatter",
+    mode = "lines+markers",
+    yaxis = "y2",
+    name = "Average share of total tax receipts (right axis)",
+    line = list(color = "#E29578", width = 2.5),
+    marker = list(color = "#E29578", size = 8),
+    customdata = ~period,
+    hovertemplate = "%{customdata}<br>Share of total tax receipts: %{y:.1%}<extra></extra>"
+  ) |>
+  layout(
+    font = list(family = "Arial, Helvetica, sans-serif", size = 12, color = "#333333"),
+    bargap = 0.3,
+    xaxis = list(title = "Year", tickmode = "array", tickvals = d$year,
+                 ticktext = d$x_label, tickangle = 0, showgrid = FALSE, zeroline = FALSE),
+    yaxis = list(title = "Billion EUR", range = c(0, y_max), dtick = 10,
+                 gridcolor = "#c0c0c0", zeroline = FALSE,
+                 minor = list(showgrid = TRUE, gridcolor = "#e5e5e5")),
+    yaxis2 = list(title = "Share of total tax receipts", overlaying = "y", side = "right",
+                  range = c(0, y_max / scale_k), dtick = 0.1, tickformat = ".0%",
+                  showgrid = FALSE, zeroline = FALSE),
+    legend = list(orientation = "h", x = 0.5, xanchor = "center", y = -0.22),
+    margin = list(r = 70, b = 40),
+    hoverlabel = list(bgcolor = "white"),
+    plot_bgcolor = "white",
+    paper_bgcolor = "white"
+  ) |>
+  config(displaylogo = FALSE)
+```
+
+::: source-note
+Source: Department of Finance, Monthly Exchequer Tax Receipts.
+:::
+
+```{r}
+#| ref.label: fig3
+#| eval: false
+#| echo: true
+```
+
+------------------------------------------------------------------------
+
+::: fig-title
+Figure 4: Gross value added and hours worked, by sector. Quarterly (2013–2026).
+:::
+
+```{r}
+#| label: fig4
+#| echo: false
+library(readr)
+library(plotly)
+
+url <- "https://raw.githubusercontent.com/linusze/zechlin_regan_2027_appendix/main/Data/data_quarterly.csv"
+d <- read_csv(url, show_col_types = FALSE)
+
+d$date <- as.Date(paste0(substr(d$quarter, 1, 4), "-",
+                         (as.numeric(substr(d$quarter, 6, 6)) - 1) * 3 + 1, "-01"))
+d$sector <- ifelse(d$sector == "mul",
+                   "Multinational-dominated sectors",
+                   "Domestic-dominated sectors")
+
+base <- d[d$quarter == "2013Q1", ]
+d$gva_index <- d$gva / base$gva[match(d$sector, base$sector)] * 100
+d$hours_index <- d$hours_worked / base$hours_worked[match(d$sector, base$sector)] * 100
+
+sector_colors <- c("Multinational-dominated sectors" = "#006D77",
+                   "Domestic-dominated sectors" = "#83C5BE")
+
+p <- plot_ly(height = 560)
+
+for (s in names(sector_colors)) {
+  ds <- d[d$sector == s, ]
+  p <- p |>
+    add_lines(data = ds, x = ~date, y = ~gva_index, name = s,
+              line = list(color = sector_colors[[s]], width = 2.5),
+              legendgroup = "gva", legendgrouptitle = list(text = "Gross value added"),
+              hovertemplate = paste0(s, ", gross value added: %{y:.1f}<extra></extra>")) |>
+    add_lines(data = ds, x = ~date, y = ~hours_index, name = s,
+              line = list(color = sector_colors[[s]], width = 2.5, dash = "dot"),
+              legendgroup = "hours", legendgrouptitle = list(text = "Hours worked"),
+              hovertemplate = paste0(s, ", hours worked: %{y:.1f}<extra></extra>"))
+}
+
+p |>
+  layout(
+    font = list(family = "Arial, Helvetica, sans-serif", size = 12, color = "#333333"),
+    shapes = list(list(type = "line", xref = "paper", x0 = 0, x1 = 1, y0 = 100, y1 = 100,
+                       line = list(color = "#808080", width = 1), layer = "below")),
+    xaxis = list(title = "Quarter", type = "date", dtick = "M12", tickformat = "%Y",
+                 tickangle = -45, hoverformat = "%YQ%q",
+                 gridcolor = "#ebebeb", zeroline = FALSE),
+    yaxis = list(title = "Index (2013Q1 = 100)", gridcolor = "#c0c0c0", zeroline = FALSE,
+                 minor = list(showgrid = TRUE, gridcolor = "#e5e5e5")),
+    legend = list(orientation = "h", x = 0.5, xanchor = "center", y = -0.22,
+                  traceorder = "grouped", tracegroupgap = 20),
+    hovermode = "x unified",
+    hoverlabel = list(bgcolor = "white"),
+    margin = list(b = 40),
+    plot_bgcolor = "white",
+    paper_bgcolor = "white"
+  ) |>
+  config(displaylogo = FALSE)
+```
+
+::: source-note
+Source: Central Statistics Office (CSO.ie), Table PIQ01.
+:::
+
+```{r}
+#| ref.label: fig4
+#| eval: false
+#| echo: true
+```
+
+------------------------------------------------------------------------
+
+::: fig-title
+Figure 5: Ireland's royalty imports and exports in € billion.
+:::
+
+```{r}
+#| label: fig5
+#| echo: false
+library(readr)
+library(plotly)
+
+url <- "https://raw.githubusercontent.com/linusze/zechlin_regan_2027_appendix/main/Data/data_yearly.csv"
+d <- read_csv(url, show_col_types = FALSE)
+d <- d[!is.na(d$export), ]
+
+d$export <- d$export / 1000
+d$import <- d$import / 1000
+
+plot_ly(d, x = ~year, height = 520) |>
+  add_lines(y = ~export, name = "Exports",
+            line = list(color = "#006D77", width = 2.5),
+            hovertemplate = "Exports: €%{y:.1f}bn<extra></extra>") |>
+  add_lines(y = ~import, name = "Imports",
+            line = list(color = "#83C5BE", width = 2.5),
+            hovertemplate = "Imports: €%{y:.1f}bn<extra></extra>") |>
+  layout(
+    font = list(family = "Arial, Helvetica, sans-serif", size = 12, color = "#333333"),
+    shapes = list(list(type = "line", x0 = 2017, x1 = 2017, yref = "paper", y0 = 0, y1 = 1,
+                       line = list(color = "red", width = 1.5))),
+    annotations = list(list(x = 2017, y = 1, yref = "paper", text = "TCJA",
+                            showarrow = FALSE, xanchor = "left", yanchor = "top",
+                            xshift = 4, font = list(color = "red"))),
+    xaxis = list(title = "Year", tickmode = "array", tickvals = c(2012, 2015, 2020, 2025),
+                 tickangle = -45, gridcolor = "#ebebeb", zeroline = FALSE),
+    yaxis = list(title = "Billion EUR", gridcolor = "#c0c0c0", zeroline = FALSE,
+                 rangemode = "tozero",
+                 minor = list(showgrid = TRUE, gridcolor = "#e5e5e5")),
+    legend = list(orientation = "h", x = 0.5, xanchor = "center", y = -0.22),
+    hovermode = "x unified",
+    hoverlabel = list(bgcolor = "white"),
+    margin = list(b = 40),
+    plot_bgcolor = "white",
+    paper_bgcolor = "white"
+  ) |>
+  config(displaylogo = FALSE)
+```
+
+::: source-note
+Source: Central Statistics Office (CSO.ie), Table BPA19.
+:::
+
+```{r}
+#| ref.label: fig5
+#| eval: false
+#| echo: true
+```
+
+------------------------------------------------------------------------
+
+::: fig-title
+Figure A1: Non-indexed version of Figure 4. Gross value added in constant prices and hours worked.
+:::
+
+```{r}
+#| label: figA1
+#| echo: false
+library(readr)
+library(plotly)
+
+url <- "https://raw.githubusercontent.com/linusze/zechlin_regan_2027_appendix/main/Data/data_quarterly.csv"
+d <- read_csv(url, show_col_types = FALSE)
+
+d$date <- as.Date(paste0(substr(d$quarter, 1, 4), "-",
+                         (as.numeric(substr(d$quarter, 6, 6)) - 1) * 3 + 1, "-01"))
+d$sector <- ifelse(d$sector == "mul",
+                   "Multinational-dominated sectors",
+                   "Domestic-dominated sectors")
+d$gva_bn <- d$gva / 1000
+
+sector_colors <- c("Multinational-dominated sectors" = "#006D77",
+                   "Domestic-dominated sectors" = "#83C5BE")
+
+hours_k <- 10
+y_max <- max(d$gva_bn, d$hours_worked / hours_k) * 1.05
+
+p <- plot_ly(height = 560)
+
+for (s in names(sector_colors)) {
+  ds <- d[d$sector == s, ]
+  p <- p |>
+    add_lines(data = ds, x = ~date, y = ~gva_bn, name = s,
+              line = list(color = sector_colors[[s]], width = 2.5),
+              legendgroup = "gva", legendgrouptitle = list(text = "Gross value added (left axis)"),
+              hovertemplate = paste0(s, ", gross value added: €%{y:.1f}bn<extra></extra>")) |>
+    add_lines(data = ds, x = ~date, y = ~hours_worked, name = s, yaxis = "y2",
+              line = list(color = sector_colors[[s]], width = 2.5, dash = "dot"),
+              legendgroup = "hours", legendgrouptitle = list(text = "Hours worked (right axis)"),
+              hovertemplate = paste0(s, ", hours worked: %{y:.1f}m<extra></extra>"))
+}
+
+p |>
+  layout(
+    font = list(family = "Arial, Helvetica, sans-serif", size = 12, color = "#333333"),
+    xaxis = list(title = "Quarter", type = "date", dtick = "M12", tickformat = "%Y",
+                 tickangle = -45, hoverformat = "%YQ%q",
+                 gridcolor = "#ebebeb", zeroline = FALSE),
+    yaxis = list(title = "Gross value added (billion EUR)", range = c(0, y_max), dtick = 25,
+                 gridcolor = "#c0c0c0", zeroline = FALSE,
+                 minor = list(showgrid = TRUE, gridcolor = "#e5e5e5")),
+    yaxis2 = list(title = "Hours worked (million hours)", overlaying = "y", side = "right",
+                  range = c(0, y_max * hours_k), dtick = 250,
+                  showgrid = FALSE, zeroline = FALSE),
+    legend = list(orientation = "h", x = 0.5, xanchor = "center", y = -0.22,
+                  traceorder = "grouped", tracegroupgap = 20),
+    hovermode = "x unified",
+    hoverlabel = list(bgcolor = "white"),
+    margin = list(r = 70, b = 40),
+    plot_bgcolor = "white",
+    paper_bgcolor = "white"
+  ) |>
+  config(displaylogo = FALSE)
+```
+
+::: source-note
+Source: Central Statistics Office (CSO.ie), Table PIQ01.
+:::
+
+```{r}
+#| ref.label: figA1
+#| eval: false
+#| echo: true
+```
+
+------------------------------------------------------------------------
+
+::: fig-title
+Figure A2: Labour share of gross value added by sector.
+:::
+
+```{r}
+#| label: figA2
+#| echo: false
+library(readr)
+library(plotly)
+
+url <- "https://raw.githubusercontent.com/linusze/zechlin_regan_2027_appendix/main/Data/data_quarterly.csv"
+d <- read_csv(url, show_col_types = FALSE)
+
+d$date <- as.Date(paste0(substr(d$quarter, 1, 4), "-",
+                         (as.numeric(substr(d$quarter, 6, 6)) - 1) * 3 + 1, "-01"))
+d$sector <- ifelse(d$sector == "mul",
+                   "Multinational-dominated sectors",
+                   "Domestic-dominated sectors")
+
+sector_colors <- c("Multinational-dominated sectors" = "#006D77",
+                   "Domestic-dominated sectors" = "#83C5BE")
+
+p <- plot_ly(height = 520)
+
+for (s in names(sector_colors)) {
+  ds <- d[d$sector == s, ]
+  p <- p |>
+    add_lines(data = ds, x = ~date, y = ~gva_labour_share, name = s,
+              line = list(color = sector_colors[[s]], width = 2.5),
+              hovertemplate = paste0(s, ": %{y:.1f}%<extra></extra>"))
+}
+
+p |>
+  layout(
+    font = list(family = "Arial, Helvetica, sans-serif", size = 12, color = "#333333"),
+    xaxis = list(title = "Quarter", type = "date", dtick = "M12", tickformat = "%Y",
+                 tickangle = -45, hoverformat = "%YQ%q",
+                 gridcolor = "#ebebeb", zeroline = FALSE),
+    yaxis = list(title = "Labour share of gross value added",
+                 range = c(0, max(d$gva_labour_share) * 1.05), ticksuffix = "%",
+                 gridcolor = "#c0c0c0", zeroline = FALSE,
+                 minor = list(showgrid = TRUE, gridcolor = "#e5e5e5")),
+    legend = list(orientation = "h", x = 0.5, xanchor = "center", y = -0.22),
+    hovermode = "x unified",
+    hoverlabel = list(bgcolor = "white"),
+    margin = list(b = 40),
+    plot_bgcolor = "white",
+    paper_bgcolor = "white"
+  ) |>
+  config(displaylogo = FALSE)
+```
+
+::: source-note
+Source: Central Statistics Office (CSO.ie), Table PIQ01.
+:::
+
+```{r}
+#| ref.label: figA2
+#| eval: false
+#| echo: true
+```
+
+------------------------------------------------------------------------
+
+::: fig-title
+Table A1: Comparison of GDP, GNI and modified GNI for Ireland in € billion at constant prices (2012–2025).
+:::
+
+```{r}
+#| label: tabA1
+#| echo: false
+library(readr)
+
+url <- "https://raw.githubusercontent.com/linusze/zechlin_regan_2027_appendix/main/Data/data_yearly.csv"
+d <- read_csv(url, show_col_types = FALSE)
+d <- d[!is.na(d$gdp), ]
+
+tab <- data.frame(
+  Year = as.character(d$year),
+  GDP = d$gdp / 1000,
+  GNI = d$gni / 1000,
+  `Modified GNI` = d$mod_gni / 1000,
+  `GDP − Mod. GNI` = (d$gdp - d$mod_gni) / 1000,
+  check.names = FALSE
+)
+
+knitr::kable(tab, digits = 2, format.args = list(nsmall = 2), align = "lrrrr")
+```
+
+::: source-note
+Source: Central Statistics Office (CSO.ie), Tables NA002 and NA006.
+:::
